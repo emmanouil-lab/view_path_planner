@@ -1,0 +1,10 @@
+*.pyc
+__pycache__/
+*.bag
+*.log
+*~
+.DS_Store
+build/
+devel/
+install/
+logs/

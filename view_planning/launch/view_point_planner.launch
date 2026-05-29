@@ -1,0 +1,16 @@
+<launch>
+  <arg name="esdf_layer_topic"
+       default="/esdf_server/esdf_map_out"/>
+  <arg name="world_frame" default="odom"/>
+  <arg name="camera_frame"
+       default="uav1/front_rgbd/aligned_depth_to_color_optical"/>
+  <arg name="planner_config"
+       default="$(find view_planning)/config/view_planner_params.yaml"/>
+
+  <node pkg="view_planning" type="view_planning_node" name="view_planning_node" output="screen">
+    <rosparam command="load" file="$(arg planner_config)"/>
+    <param name="world_frame" value="$(arg world_frame)"/>
+    <param name="camera_frame" value="$(arg camera_frame)"/>
+    <param name="safety/esdf_layer_topic" value="$(arg esdf_layer_topic)"/>
+  </node>
+</launch>

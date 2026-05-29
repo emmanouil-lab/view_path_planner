@@ -1,0 +1,302 @@
+# View planner parameter reference.
+#
+# Load this file in the private namespace of the view_planning_node:
+#
+#   <node pkg="view_planning" type="view_planning_node" name="view_planning_node">
+#     <rosparam command="load" file="$(find view_planning)/config/view_planner_params.yaml"/>
+#   </node>
+#
+# To enable the dynamic reliability boundary bonus, change:
+#   planner/enable_dynamic_reliability_boundary_exploration: true
+
+# ---------------------------------------------------------------------------
+# Frames
+# ---------------------------------------------------------------------------
+# World/map frame used for OctoMap, markers and transformed feature points.
+world_frame: odom
+
+# Camera optical frame used for current-view visibility gating.
+camera_frame: uav1/front_rgbd/color_optical
+
+# Camera link frame used by the planner for camera pose lookup when needed.
+camera_link: uav1/front_rgbd/link
+
+# ---------------------------------------------------------------------------
+# Candidate grid pre-filter
+# ---------------------------------------------------------------------------
+candidate_grid:
+  # If true, candidates are filtered by camera-distance weight before scoring.
+  # This is only a pre-filter. w_cam is not multiplied into the final score.
+  enable_wcam_pruning: true
+
+  # Minimum w_cam required to keep a candidate in the grid.
+  min_wcam: 0.95
+
+# ---------------------------------------------------------------------------
+# Planner: WBad geometry gate
+# ---------------------------------------------------------------------------
+planner:
+  # Build WBad only around active angular sectors instead of full 360 deg.
+  wbad_active_sector_enabled: true
+
+  # Min/max number of ESDF rays used to build the WBad angular gate.
+  wbad_min_ray_count: 36
+  wbad_max_ray_count: 96
+
+  # Expand active WBad angular bins by this many neighbor bins.
+  wbad_neighbor_bins: 1
+
+  # Adaptive ray marching uses ESDF clearance to reduce ray samples.
+  wbad_adaptive_ray_marching: true
+  wbad_ray_step_min_m: 0.06
+  wbad_ray_step_max_m: 0.30
+  wbad_clearance_step_scale: 0.70
+
+  # Cache surface-view gate results for short periods.
+  wbad_surface_gate_cache_enabled: true
+  wbad_surface_gate_cache_timeout_s: 1.0
+  wbad_surface_gate_cache_max_cells: 10000
+
+  # If true, visualization recomputes normals. More expensive, useful for debug.
+  wbad_visualization_recompute_normals: false
+
+  # Candidate occlusion mode:
+  #   wbad_gate = use fast WBad ray gate
+  #   exact     = exact candidate ray check
+  #   off       = no candidate occlusion rejection
+  candidate_occlusion_mode: wbad_gate
+  wbad_candidate_occlusion_margin_m: 0.25
+  wbad_candidate_occlusion_use_neighbor_bins: true
+  wbad_candidate_occlusion_neighbor_radius_bins: 1
+
+  # -------------------------------------------------------------------------
+  # Planner: dynamic reliability scoring
+  # -------------------------------------------------------------------------
+  # If false, W_dyn=1 and W_static=1, so dynamic reliability does not affect score.
+  enable_dynamic_reliability_scoring: true
+
+  # Local voxel radius used as fallback when view-based reliability is unavailable.
+  dynamic_reliability_radius_voxels: 2
+
+  # W_dyn = clamp(1 - dynamic_penalty_gain * R, min_dynamic_weight, 1).
+  dynamic_penalty_gain: 0.85
+  min_dynamic_weight: 0.05
+
+  # W_static = clamp(min_static_weight + (1-min_static_weight)*C,
+  #                  min_static_weight, max_static_weight).
+  min_static_weight: 0.25
+  max_static_weight: 1.10
+
+  # -------------------------------------------------------------------------
+  # Planner: dynamic visual escape scoring
+  # -------------------------------------------------------------------------
+  # When an active dynamic box is close to the current camera look direction,
+  # switch the candidate score from dynamic-risk penalty to lateral/parallax
+  # escape. WBad, ESDF safety and candidate occlusion gates still apply.
+  enable_dynamic_escape_scoring: true
+  dynamic_escape_activation_threat: 0.20
+  dynamic_escape_release_threat: 0.08
+  dynamic_escape_hold_time_s: 1.0
+
+  dynamic_escape_max_object_distance_m: 6.0
+  dynamic_escape_front_angle_deg: 80.0
+  dynamic_escape_prediction_time_s: 0.7
+
+  dynamic_escape_gain: 3.0
+  dynamic_escape_reveal_gain: 1.0
+  dynamic_escape_info_gain_weight: 0.25
+  dynamic_escape_boundary_weight: 0.3
+
+  dynamic_escape_lateral_gamma: 1.2
+  dynamic_escape_projected_clearance_margin_deg: 3.0
+
+  dynamic_escape_wcam_min: 0.5
+  dynamic_escape_min_relax: 0.75
+  dynamic_escape_min_evidence_gate: 0.50
+  dynamic_escape_min_size_gate: 0.25
+
+  dynamic_escape_relax_look_penalty: true
+  dynamic_escape_relax_direction_penalty: true
+
+  dynamic_escape_enable_object_centric_candidates: true
+  dynamic_escape_lateral_offsets: [0.6, 1.0, 1.4, 2.0]
+  dynamic_escape_forward_offsets: [-0.4, 0.0, 0.4, 0.8]
+
+  dynamic_escape_side_commit_time_s: 1.0
+  dynamic_escape_side_switch_ratio: 1.30
+  dynamic_escape_wrong_side_penalty: 0.50
+
+  # -------------------------------------------------------------------------
+  # Planner: dynamic-reliability-boundary exploration
+  # -------------------------------------------------------------------------
+  # Default false for A/B testing. If true, green candidates near red W_rel
+  # regions can get a small pseudo-information bonus E_boundary.
+  enable_dynamic_reliability_boundary_exploration: true
+
+  # Red/green are based only on W_rel = w_dyn * w_static, not on w_bad.
+  reliability_boundary_red_threshold: 0.35
+  reliability_boundary_green_threshold: 0.70
+
+  # Chebyshev radius in candidate-grid cells used to find red neighbors.
+  reliability_boundary_radius_cells: 2
+
+  # E_boundary = gain * I_ref * G_boundary * G_motion,
+  # capped by cap_ratio * I_ref.
+  reliability_boundary_exploration_gain: 0.10
+  reliability_boundary_exploration_cap_ratio: 0.20
+
+  # Motion gate: high near motion direction, smoothly falls to zero by end deg.
+  reliability_boundary_motion_theta_start_deg: 10.0
+  reliability_boundary_motion_theta_end_deg: 70.0
+
+# ---------------------------------------------------------------------------
+# Debug switches
+# ---------------------------------------------------------------------------
+debug:
+  # Compare WBad occlusion against exact occlusion for debug only.
+  compare_wbad_gate_to_exact_occlusion: false
+
+# ---------------------------------------------------------------------------
+# Dynamic feature filter
+# ---------------------------------------------------------------------------
+dynamic_filter:
+  # Topic with current dynamic object bounding boxes.
+  bboxes_topic: /onboard_detector/dynamic_bboxes
+
+  # Master switch for filtering dynamic/suspicious feature points.
+  enable: true
+
+  # Padding and timeout for current dynamic boxes.
+  padding_m: 0.15
+  timeout_s: 1.2
+
+  # -------------------------------------------------------------------------
+  # Dynamic voxel memory
+  # -------------------------------------------------------------------------
+  enable_voxel_memory_filter: true
+
+  # Strong evidence from current dynamic boxes.
+  voxel_mark_score: 2.0
+  voxel_inside_feature_score: 1.0
+
+  # Weak bad evidence from in-view outliers/unknowns in contaminated voxels.
+  voxel_outlier_score: 0.25
+  voxel_unknown_score: 0.10
+
+  # Existing dynamic-score reduction from stable inliers.
+  voxel_inlier_clear_score: 0.20
+
+  # A voxel is contaminated above this dynamic score.
+  voxel_contaminated_threshold: 1.0
+
+  # A voxel can be removed from dynamic memory below this score.
+  voxel_clear_threshold: 0.20
+
+  # Stable inlier hits required for static recovery clear.
+  voxel_stable_inliers_required: 6
+
+  # Memory caps.
+  voxel_max_cells: 30000
+  box_mark_max_voxels_per_box: 5000
+  feature_quality_min_points_per_voxel: 1
+
+  # Remove inliers that appear suspicious inside contaminated voxels.
+  remove_suspicious_inliers: true
+
+  # -------------------------------------------------------------------------
+  # Dynamic occlusion filter
+  # -------------------------------------------------------------------------
+  enable_occlusion_filter: true
+  occlusion_remove_inliers: true
+  occlusion_padding_m: 0.05
+  occlusion_min_behind_m: 0.05
+
+  # -------------------------------------------------------------------------
+  # Visibility evidence gate
+  # -------------------------------------------------------------------------
+  # Only points visible in current camera FOV can update dynamic/static memory.
+  enable_visibility_evidence_gate: true
+  visibility_horizontal_fov_deg: 90.0
+  visibility_vertical_fov_deg: 60.0
+  visibility_min_depth: 0.1
+  visibility_max_depth: 20.0
+
+  # Out-of-view outliers are neutral. Important for RTAB-Map local map labels.
+  treat_out_of_view_outliers_as_neutral: true
+
+  # -------------------------------------------------------------------------
+  # Static recovery score
+  # -------------------------------------------------------------------------
+  # Stable in-view inliers increase static_score S_v.
+  enable_static_recovery_score: true
+  dynamic_voxel_static_score_gain: 0.25
+  dynamic_voxel_static_score_max: 5.0
+
+  # Bad in-view evidence decays static_score by this multiplier.
+  dynamic_voxel_static_score_decay_on_bad_evidence: 0.80
+
+  # Risk/confidence math:
+  #   R_v = D_v / (D_v + S_v + eps)
+  #   C_v = S_v / (S_v + D_v + w_out*O_v + w_unknown*U_v + eps)
+  dynamic_voxel_risk_epsilon: 0.001
+  dynamic_voxel_outlier_confidence_weight: 0.50
+  dynamic_voxel_unknown_confidence_weight: 0.25
+
+  # -------------------------------------------------------------------------
+  # Time decay and TTL cleanup
+  # -------------------------------------------------------------------------
+  enable_dynamic_voxel_time_decay: true
+
+  # Dynamic score decay: D(t) = D(t0) * exp(-dt / tau).
+  dynamic_voxel_decay_tau_s: 8.0
+
+  # Short dynamic pass expires faster than persistent contamination.
+  dynamic_voxel_short_pass_ttl_s: 5.0
+  dynamic_voxel_long_ttl_s: 20.0
+  dynamic_voxel_bad_evidence_hold_s: 6.0
+
+  # Short-pass classification limits.
+  dynamic_voxel_short_pass_max_marks: 2
+  dynamic_voxel_short_pass_max_outliers: 1
+  dynamic_voxel_short_pass_max_unknowns: 2
+
+  # -------------------------------------------------------------------------
+  # Optional OctoMap ghost cleanup from expired dynamic voxels
+  # -------------------------------------------------------------------------
+  enable_dynamic_octomap_cleanup: true
+  dynamic_octomap_cleanup_max_nodes_per_cycle: 200
+  dynamic_octomap_cleanup_free_updates: 1
+  dynamic_octomap_cleanup_log_throttle_s: 2.0
+  dynamic_octomap_cleanup_only_if_occupied: true
+
+# ---------------------------------------------------------------------------
+# Visualization rates
+# ---------------------------------------------------------------------------
+visualization:
+  # Info voxel marker publish rate.
+  info_voxel_publish_rate_hz: 2.0
+
+# ---------------------------------------------------------------------------
+# Safety / ESDF
+# ---------------------------------------------------------------------------
+safety:
+  # Minimum clearance required for FREE candidates.
+  clearance_threshold_m: 1.5
+
+  # Multiplier for UNKNOWN candidates in the pure safety policy.
+  unknown_bonus_factor: 1.15
+
+  # Ray sampling for occlusion checks.
+  ray_step_m: 0.10
+  ray_hit_clearance_m: 0.05
+  ray_unknown_as_hit: false
+
+  # Occupied-target policy.
+  occupied_min_range_m: 2.0
+  ray_end_margin_m: 0.35
+
+  # ESDF layer input and query settings.
+  esdf_layer_topic: /esdf_server/esdf_map_out
+  esdf_interpolate: true
+  occupied_distance_m: 0.0
+  max_query_distance_m: 6.0
